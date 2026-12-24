@@ -1093,3 +1093,4 @@ node scripts/sync-screens.mjs
 - **Honest claims.** The Status section says what is simulated or missing: payments, SMS, push notifications, payouts and native device testing.
 
 ---
+# sevkivo-new
