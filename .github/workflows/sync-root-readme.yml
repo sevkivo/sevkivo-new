@@ -1,0 +1,32 @@
+name: Sync root README
+
+on:
+  push:
+    branches:
+      - main
+      - main-update
+    paths:
+      - '**/README.md'
+      - 'scripts/sync-root-readme.py'
+      - '.github/workflows/sync-root-readme.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate root README
+        run: python3 scripts/sync-root-readme.py
+
+      - name: Commit generated README
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 'docs: sync root README from component READMEs'
+          file_pattern: README.txt
