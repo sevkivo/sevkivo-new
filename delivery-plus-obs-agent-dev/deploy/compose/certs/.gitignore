@@ -1,0 +1,4 @@
+*
+!.gitignore
+!gen-certs.sh
+.env 

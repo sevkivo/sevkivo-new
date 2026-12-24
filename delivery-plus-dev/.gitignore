@@ -1,0 +1,33 @@
+node_modules/
+dist/
+.env
+*.env
+!.env.example
+*.log
+coverage/
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+script.sh
+docker-compose.override.yml
+
+# Local roadmap / tooling
+issues/
+prompts/
+scripts/manage-issues.sh
+story.md
+structer.md
+apis.md
+
+# React Native mobile app lives in a separate repository
+/apps/
+
+# E2E seed output (ids for UI tests; contains the test-only password)
+e2e-seed-manifest.json
+e2e-observability-report.json

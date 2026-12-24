@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1
+FROM golang:1.22-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/ai-investigator ./cmd/investigator \
+	&& mkdir -p /out/investigator-data \
+	&& chmod 0700 /out/investigator-data
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/ai-investigator /ai-investigator
+COPY --from=build --chown=65532:65532 /out/investigator-data /var/lib/ai-investigator
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/ai-investigator"]

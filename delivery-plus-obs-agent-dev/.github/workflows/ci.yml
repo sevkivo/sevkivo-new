@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    uses: Yousefa7medmaher/reusable-workflows/.github/workflows/go-ci.yml@main
+
+  shell:
+    uses: Yousefa7medmaher/reusable-workflows/.github/workflows/shell-ci.yml@main
+
+  docker:
+    needs: go
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: Yousefa7medmaher/reusable-workflows/.github/workflows/docker-build.yml@main
+    with:
+      image-name: delivery-plus-obs-agent
+
+  security:
+    uses: Yousefa7medmaher/reusable-workflows/.github/workflows/security-scan.yml@main

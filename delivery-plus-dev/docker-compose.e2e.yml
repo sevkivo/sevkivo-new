@@ -1,0 +1,71 @@
+# E2E (UI automation) environment.
+#
+# Layered on top of the deterministic test layout and run as its own Compose project, so it gets its
+# own containers, network and volumes (an isolated, throw-away database) and can run next to the dev
+# stack:
+#
+#   docker compose -p delivery-plus-e2e \
+#     -f docker-compose.base.yml -f docker-compose.test.yml -f docker-compose.e2e.yml \
+#     up -d --build --wait --wait-timeout 300
+#
+# Only the two ports a client needs are published, on non-default host ports:
+#   - API Gateway   http://localhost:3100
+#   - Object store  http://localhost:9100   (presigned uploads + public media URLs)
+# `npm run e2e:env:up` / `e2e:env:down` wrap the command above; see docs/e2e.md.
+
+services:
+  media-storage:
+    ports: !override
+      - '127.0.0.1:9100:9000'
+
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  kafka:
+    ports: !reset []
+
+  api-gateway:
+    ports: !override
+      - '127.0.0.1:3100:3000'
+
+  # Media URLs handed to clients must point at the E2E object store, not the dev one on :9000.
+  user-service:
+    environment:
+      AWS_S3_PUBLIC_ENDPOINT: http://localhost:9100
+      AWS_PUBLIC_BASE_URL: http://localhost:9100/delivery-plus-media
+
+  restaurant-service:
+    environment:
+      AWS_S3_PUBLIC_ENDPOINT: http://localhost:9100
+      AWS_PUBLIC_BASE_URL: http://localhost:9100/delivery-plus-media
+
+  menu-service:
+    environment:
+      AWS_S3_PUBLIC_ENDPOINT: http://localhost:9100
+      AWS_PUBLIC_BASE_URL: http://localhost:9100/delivery-plus-media
+
+  # Driver documents (#207) are uploaded with presigned POSTs signed for this endpoint, so they must
+  # point at the E2E object store too (the test layout's default is the dev store on :9000).
+  driver-service:
+    environment:
+      AWS_S3_PUBLIC_ENDPOINT: http://localhost:9100
+
+  # UI checkout tests must be deterministic, so every payment succeeds unless a test forces a
+  # decline via the API (`simulateFailure: true`, used by seed:e2e for the FAILED scenario).
+  # #201: that hook needs PAYMENT_TEST_HOOKS=true, set only here and in docker-compose.test.yml.
+  payment-service:
+    environment:
+      PAYMENT_SUCCESS_RATE: '1'
+      PAYMENT_TEST_HOOKS: 'true'
+
+  # Auto-dispatch retries deliveries still waiting for a driver every AUTO_DISPATCH_SWEEP_MS
+  # (default 15000). UI tests wait for "driver comes online -> assigned", so retry faster here.
+  delivery-service:
+    environment:
+      AUTO_DISPATCH_SWEEP_MS: '2000'
+      # Driver release reconciliation (#98): sweep and grace shortened so E2E checks run in seconds.
+      DRIVER_RECONCILE_SWEEP_MS: '3000'
+      DRIVER_RECONCILE_GRACE_MS: '5000'

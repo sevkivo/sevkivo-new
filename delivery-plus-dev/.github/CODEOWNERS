@@ -1,0 +1,6 @@
+# Code owners: the Delivery Plus maintainers team (github.com/orgs/Delivery-Plus0/teams/maintainers).
+/shared/ @Delivery-Plus0/maintainers
+/.github/ @Delivery-Plus0/maintainers
+/Dockerfile @Delivery-Plus0/maintainers
+/docker-compose.yml @Delivery-Plus0/maintainers
+/SECURITY.md @Delivery-Plus0/maintainers

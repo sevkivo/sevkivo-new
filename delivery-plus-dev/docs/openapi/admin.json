@@ -1,0 +1,4607 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Delivery Plus Admin API",
+    "version": "1.0.0",
+    "description": "Staff admin contract for the Delivery Plus platform (#212). Each service owns its own /admin routes; the gateway publishes them under /api/admin/<service>. Requires a staff JWT (role ADMIN) carrying the route's permissions; SYSTEM tokens are refused with 401. Every mutation requires a reason and goes through the audit hook (#213)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000"
+    }
+  ],
+  "tags": [
+    {
+      "name": "orders",
+      "description": "orders admin endpoints"
+    },
+    {
+      "name": "users",
+      "description": "users admin endpoints"
+    },
+    {
+      "name": "drivers",
+      "description": "drivers admin endpoints"
+    },
+    {
+      "name": "restaurants",
+      "description": "restaurants admin endpoints"
+    },
+    {
+      "name": "auth",
+      "description": "auth admin endpoints"
+    },
+    {
+      "name": "audit",
+      "description": "audit admin endpoints"
+    }
+  ],
+  "paths": {
+    "/api/admin/orders": {
+      "get": {
+        "summary": "List all orders (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "orders"
+        ],
+        "operationId": "admin_orders_get_api_admin_orders",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "A full order id; anything else matches nothing.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "One order.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "description": "Orders of one customer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "restaurantId",
+            "in": "query",
+            "required": false,
+            "description": "Orders of one restaurant.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "active = not finished, completed = DELIVERED, cancelled = CANCELLED or FAILED.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "completed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Order by creation time.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt:asc",
+                "createdAt:desc"
+              ],
+              "default": "createdAt:desc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/orders/{id}/timeline": {
+      "get": {
+        "summary": "An order's Order 360 timeline (staff with support.read, #217)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "orders"
+        ],
+        "operationId": "admin_orders_get_api_admin_orders_id_timeline",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/orders/{id}": {
+      "get": {
+        "summary": "The full staff view of one order: items, fee split, drop-off, payment line (staff with support.read, #217)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "orders"
+        ],
+        "operationId": "admin_orders_get_api_admin_orders_id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "summary": "List people with their account status (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "users"
+        ],
+        "operationId": "admin_users_get_api_admin_users",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "description": "Account role.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "DRIVER",
+                "RESTAURANT_OWNER",
+                "ADMIN"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Account status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ]
+            }
+          },
+          {
+            "name": "emailVerified",
+            "in": "query",
+            "required": false,
+            "description": "Email verified or not.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "phoneVerified",
+            "in": "query",
+            "required": false,
+            "description": "Phone verified or not.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "The start of the full name or of a later word, case-insensitive. Phone and email: POST /api/admin/users/search.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "createdFrom",
+            "in": "query",
+            "required": false,
+            "description": "Accounts created at or after, ISO 8601.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "createdTo",
+            "in": "query",
+            "required": false,
+            "description": "Accounts created before, ISO 8601.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffUserView"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/users/search": {
+      "post": {
+        "summary": "Find people by an exact phone or email, in the body so it never reaches a URL or log (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "users"
+        ],
+        "operationId": "admin_users_post_api_admin_users_search",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Exactly one of phone (Egyptian mobile, normalized to E.164) or email (lowercased).",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "01012345678"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-read-only": true
+      }
+    },
+    "/api/admin/users/{id}": {
+      "get": {
+        "summary": "One person: profile and account (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "users"
+        ],
+        "operationId": "admin_users_get_api_admin_users_id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/users/{id}/reveal": {
+      "post": {
+        "summary": "Reveal one of a person's masked values; audited as pii.reveal (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "users"
+        ],
+        "operationId": "admin_users_post_api_admin_users_id_reveal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealedField"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "field",
+                  "reason"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "phone",
+                      "email",
+                      "address"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "pii.reveal"
+      }
+    },
+    "/api/admin/drivers": {
+      "get": {
+        "summary": "List drivers: status, verification, licences expiring, plate prefix (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_get_api_admin_drivers",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Work status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OFFLINE",
+                "AVAILABLE",
+                "BUSY",
+                "SUSPENDED"
+              ]
+            }
+          },
+          {
+            "name": "verificationStatus",
+            "in": "query",
+            "required": false,
+            "description": "Application status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "VERIFIED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "licenceExpiringWithinDays",
+            "in": "query",
+            "required": false,
+            "description": "Driving or vehicle licence ends within this many days (Cairo dates).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 365
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "The start of the licence plate, any case.",
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffDriverRow"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/drivers/queue": {
+      "get": {
+        "summary": "Submitted applications waiting for a decision, oldest first (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_get_api_admin_drivers_queue",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffDriverRow"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/drivers/{id}": {
+      "get": {
+        "summary": "One driver: application, reviews, documents, ledger balance and rating (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_get_api_admin_drivers_id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffDriverDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/drivers/{id}/documents/{type}/read-url": {
+      "post": {
+        "summary": "A 5-minute URL to view one of the driver's documents; every read is recorded (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_post_api_admin_drivers_id_documents_type_read_url",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "national-id-front",
+                "national-id-back",
+                "driving-licence",
+                "vehicle-licence",
+                "selfie"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverDocumentReadUrl"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "x-read-only": true
+      }
+    },
+    "/api/admin/drivers/{id}/review": {
+      "post": {
+        "summary": "Approve or reject the driver's submitted application (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_post_api_admin_drivers_id_review",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffDriverApplication"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "decision",
+                  "submittedAt"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "VERIFIED",
+                      "REJECTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Shown to the person; required to reject."
+                  },
+                  "submittedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The submission the reviewer looked at."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "driver.approve"
+      }
+    },
+    "/api/admin/drivers/{id}/suspend": {
+      "post": {
+        "summary": "Suspend a driver; one on a delivery finishes it first (staff with ops.act)",
+        "description": "Requires staff permission: ops.act.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_post_api_admin_drivers_id_suspend",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "ops.act"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "driver.suspend"
+      }
+    },
+    "/api/admin/drivers/{id}/reactivate": {
+      "post": {
+        "summary": "Reactivate a suspended driver, or withdraw a pending suspension (staff with ops.act)",
+        "description": "Requires staff permission: ops.act.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_post_api_admin_drivers_id_reactivate",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "ops.act"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "driver.reactivate"
+      }
+    },
+    "/api/admin/drivers/{id}/review/undo": {
+      "post": {
+        "summary": "Undo your own review decision within 10 seconds; the driver is told (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "drivers"
+        ],
+        "operationId": "admin_drivers_post_api_admin_drivers_id_review_undo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverReviewUndoResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "driver.review_undo"
+      }
+    },
+    "/api/admin/restaurants": {
+      "get": {
+        "summary": "List restaurants of every approval status: status, name prefix, area (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_get_api_admin_restaurants",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "approvalStatus",
+            "in": "query",
+            "required": false,
+            "description": "Application status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SUBMITTED",
+                "APPROVED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Operating status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLOSED",
+                "BUSY",
+                "SUSPENDED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "The start of the name or of a later word, case-insensitive.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "nearLat",
+            "in": "query",
+            "required": false,
+            "description": "Area centre latitude (with nearLng and withinKm).",
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "nearLng",
+            "in": "query",
+            "required": false,
+            "description": "Area centre longitude.",
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          {
+            "name": "withinKm",
+            "in": "query",
+            "required": false,
+            "description": "Area radius in km; results nearest first.",
+            "schema": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffRestaurantRow"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/restaurants/queue": {
+      "get": {
+        "summary": "Submitted applications waiting for a decision, oldest first (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_get_api_admin_restaurants_queue",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffRestaurantRow"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/restaurants/search": {
+      "post": {
+        "summary": "Find restaurants by their exact contact phone, in the body (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_post_api_admin_restaurants_search",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRestaurantSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "01012345678"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-read-only": true
+      }
+    },
+    "/api/admin/restaurants/{id}": {
+      "get": {
+        "summary": "One restaurant: application, reviews, owner, menu counts and today's orders (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_get_api_admin_restaurants_id",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRestaurantDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/restaurants/{id}/review": {
+      "post": {
+        "summary": "Approve or reject the restaurant's submitted application (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_post_api_admin_restaurants_id_review",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRestaurantApplication"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "decision",
+                  "submittedAt"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "APPROVED",
+                      "REJECTED"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Shown to the person; required to reject."
+                  },
+                  "submittedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The submission the reviewer looked at."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "restaurant.approve"
+      }
+    },
+    "/api/admin/restaurants/{id}/suspend": {
+      "post": {
+        "summary": "Suspend a restaurant: it disappears from customers at once (staff with ops.act)",
+        "description": "Requires staff permission: ops.act.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_post_api_admin_restaurants_id_suspend",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "ops.act"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "restaurant.suspend"
+      }
+    },
+    "/api/admin/restaurants/{id}/reactivate": {
+      "post": {
+        "summary": "Lift a suspension; the restaurant comes back CLOSED (staff with ops.act)",
+        "description": "Requires staff permission: ops.act.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_post_api_admin_restaurants_id_reactivate",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "ops.act"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "restaurant.reactivate"
+      }
+    },
+    "/api/admin/restaurants/{id}/reveal": {
+      "post": {
+        "summary": "Reveal a restaurant's masked contact phone; audited as pii.reveal (staff with support.read)",
+        "description": "Requires staff permission: support.read.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_post_api_admin_restaurants_id_reveal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "support.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealedField"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "pii.reveal"
+      }
+    },
+    "/api/admin/restaurants/{id}/review/undo": {
+      "post": {
+        "summary": "Undo your own review decision within 10 seconds; the owner is told (staff with onboarding.review)",
+        "description": "Requires staff permission: onboarding.review.",
+        "tags": [
+          "restaurants"
+        ],
+        "operationId": "admin_restaurants_post_api_admin_restaurants_id_review_undo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "onboarding.review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantReviewUndoResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "restaurant.review_undo"
+      }
+    },
+    "/api/admin/auth/users/{id}/suspend": {
+      "post": {
+        "summary": "Suspend an account and end its sessions (staff with users.manage)",
+        "description": "Requires staff permission: users.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_post_api_admin_auth_users_id_suspend",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "users.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "user.suspend"
+      }
+    },
+    "/api/admin/auth/users/{id}/reactivate": {
+      "post": {
+        "summary": "Reactivate a suspended account (staff with users.manage)",
+        "description": "Requires staff permission: users.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_post_api_admin_auth_users_id_reactivate",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "users.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "user.reactivate"
+      }
+    },
+    "/api/admin/auth/users/{id}/revoke-sessions": {
+      "post": {
+        "summary": "Sign the person out everywhere (staff with users.manage)",
+        "description": "Requires staff permission: users.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_post_api_admin_auth_users_id_revoke_sessions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "users.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Why, for the audit log. Never shown to the person."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "user.revoke_sessions"
+      }
+    },
+    "/api/admin/auth/staff": {
+      "get": {
+        "summary": "List staff with their permissions and status (staff with staff.manage)",
+        "description": "Requires staff permission: staff.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_get_api_admin_auth_staff",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "A list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffMember"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/staff/role-templates": {
+      "get": {
+        "summary": "The permission sets offered as roles (staff with staff.manage)",
+        "description": "Requires staff permission: staff.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_get_api_admin_auth_staff_role_templates",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRoleTemplates"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    },
+    "/api/admin/auth/staff/invitations": {
+      "post": {
+        "summary": "Invite someone by email with a set of permissions; the link works once, 48 h (staff with staff.manage)",
+        "description": "Requires staff permission: staff.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_post_api_admin_auth_staff_invitations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "permissions",
+                  "reason"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "support.read",
+                        "support.act",
+                        "ops.read",
+                        "ops.act",
+                        "finance.read",
+                        "finance.act",
+                        "onboarding.review",
+                        "users.manage",
+                        "staff.manage",
+                        "audit.read"
+                      ]
+                    }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "staff.invite"
+      }
+    },
+    "/api/admin/auth/staff/{id}/permissions": {
+      "patch": {
+        "summary": "Replace a staff member's permissions; applies at their next refresh (staff with staff.manage)",
+        "description": "Requires staff permission: staff.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_patch_api_admin_auth_staff_id_permissions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMember"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "permissions",
+                  "reason"
+                ],
+                "properties": {
+                  "permissions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "support.read",
+                        "support.act",
+                        "ops.read",
+                        "ops.act",
+                        "finance.read",
+                        "finance.act",
+                        "onboarding.review",
+                        "users.manage",
+                        "staff.manage",
+                        "audit.read"
+                      ]
+                    }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "staff.permissions_change"
+      }
+    },
+    "/api/admin/auth/staff/{id}/disable": {
+      "post": {
+        "summary": "Disable a staff account and end its sessions (staff with staff.manage)",
+        "description": "Requires staff permission: staff.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_post_api_admin_auth_staff_id_disable",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMember"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "staff.disable"
+      }
+    },
+    "/api/admin/auth/staff/{id}/enable": {
+      "post": {
+        "summary": "Enable a disabled staff account (staff with staff.manage)",
+        "description": "Requires staff permission: staff.manage.",
+        "tags": [
+          "auth"
+        ],
+        "operationId": "admin_auth_post_api_admin_auth_staff_id_enable",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMember"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300,
+                    "description": "Why, for the audit log."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-audit-action": "staff.enable"
+      }
+    },
+    "/api/admin/audit": {
+      "get": {
+        "summary": "List staff actions, newest first (staff with audit.read)",
+        "description": "Requires staff permission: audit.read.",
+        "tags": [
+          "audit"
+        ],
+        "operationId": "admin_audit_get_api_admin_audit",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": [
+          "audit.read"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size, at most 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "required": false,
+            "description": "The staff member who acted.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "required": false,
+            "description": "What was acted on.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "USER",
+                "DRIVER",
+                "RESTAURANT",
+                "ORDER",
+                "DELIVERY",
+                "PAYMENT",
+                "MENU_ITEM",
+                "STAFF"
+              ]
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "required": false,
+            "description": "The id of what was acted on.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "description": "A dotted action, e.g. driver.approve.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z_]+(\\.[a-z_]+)+$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive, ISO 8601.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Exclusive, ISO 8601.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A PaginatedResult<T>",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "totalPages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEvent"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "totalPages": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT, or a SYSTEM token on an admin route"
+          },
+          "403": {
+            "description": "Staff token without the required permission"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "StaffDriverRow": {
+        "type": "object",
+        "description": "One driver in the staff lists and the review queue (#214).",
+        "required": [
+          "id",
+          "userId",
+          "fullName",
+          "vehicleType",
+          "licensePlate",
+          "status",
+          "verificationStatus",
+          "submittedAt",
+          "verifiedAt",
+          "drivingLicenceExpiresOn",
+          "vehicleLicenceExpiresOn",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when user-service doesn't answer."
+          },
+          "vehicleType": {
+            "type": "string"
+          },
+          "licensePlate": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OFFLINE",
+              "AVAILABLE",
+              "BUSY",
+              "SUSPENDED"
+            ]
+          },
+          "verificationStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "drivingLicenceExpiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "vehicleLicenceExpiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffDriverApplication": {
+        "type": "object",
+        "description": "The driver's application as staff see it (#207, #214).",
+        "required": [
+          "driverId",
+          "status",
+          "submittedAt",
+          "verificationNote",
+          "lastReview",
+          "nationalIdLast4",
+          "drivingLicenceExpiresOn",
+          "vehicleLicenceExpiresOn",
+          "documents",
+          "missingDocuments",
+          "canSubmit",
+          "expiringLicences",
+          "reviews"
+        ],
+        "properties": {
+          "driverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "VERIFIED",
+              "REJECTED"
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "verificationNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastReview": {
+            "type": "object",
+            "description": "The latest decision, or null before the first one.",
+            "nullable": true,
+            "required": [
+              "decision",
+              "note",
+              "reviewedAt"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "VERIFIED",
+                  "REJECTED",
+                  "WITHDRAWN"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "nullable": true
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          },
+          "nationalIdLast4": {
+            "type": "string",
+            "nullable": true
+          },
+          "drivingLicenceExpiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "vehicleLicenceExpiresOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "documents": {
+            "type": "array",
+            "description": "The current version of each uploaded document. Read one with POST /api/admin/drivers/{id}/documents/{type}/read-url.",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "version",
+                "contentType",
+                "sizeBytes",
+                "uploadedAt"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "national-id-front",
+                    "national-id-back",
+                    "driving-licence",
+                    "vehicle-licence",
+                    "selfie"
+                  ]
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "contentType": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "image/png",
+                    "application/pdf"
+                  ]
+                },
+                "sizeBytes": {
+                  "type": "integer"
+                },
+                "uploadedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "missingDocuments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "national-id-front",
+                "national-id-back",
+                "driving-licence",
+                "vehicle-licence",
+                "selfie"
+              ]
+            }
+          },
+          "canSubmit": {
+            "type": "boolean"
+          },
+          "expiringLicences": {
+            "type": "array",
+            "description": "Licences valid today that expire within 14 days (Cairo), soonest first.",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "expiresOn"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "enum": [
+                    "drivingLicenceExpiresOn",
+                    "vehicleLicenceExpiresOn"
+                  ]
+                },
+                "expiresOn": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Every decision, newest first, with the document versions it looked at.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "decision",
+                "note",
+                "reviewedAt",
+                "reviewerUserId",
+                "applicationSubmittedAt",
+                "documents"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "VERIFIED",
+                    "REJECTED",
+                    "WITHDRAWN"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reviewedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reviewerUserId": {
+                  "type": "string"
+                },
+                "applicationSubmittedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "documents": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "type",
+                      "version"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "national-id-front",
+                          "national-id-back",
+                          "driving-licence",
+                          "vehicle-licence",
+                          "selfie"
+                        ]
+                      },
+                      "version": {
+                        "type": "integer"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffDriverDetail": {
+        "type": "object",
+        "description": "The staff driver page (#214).",
+        "required": [
+          "driver",
+          "application",
+          "summary"
+        ],
+        "properties": {
+          "driver": {
+            "$ref": "#/components/schemas/StaffDriverRow"
+          },
+          "application": {
+            "$ref": "#/components/schemas/StaffDriverApplication"
+          },
+          "summary": {
+            "type": "object",
+            "description": "Ledger balance and rating from delivery-service; null when it doesn't answer.",
+            "nullable": true,
+            "required": [
+              "earnings",
+              "rating"
+            ],
+            "properties": {
+              "earnings": {
+                "type": "object",
+                "required": [
+                  "currency",
+                  "pending",
+                  "available",
+                  "balance"
+                ],
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "EGP"
+                    ]
+                  },
+                  "pending": {
+                    "type": "string",
+                    "description": "Decimal string."
+                  },
+                  "available": {
+                    "type": "string",
+                    "description": "Decimal string."
+                  },
+                  "balance": {
+                    "type": "string",
+                    "description": "Decimal string."
+                  }
+                },
+                "additionalProperties": false
+              },
+              "rating": {
+                "type": "object",
+                "required": [
+                  "average",
+                  "count"
+                ],
+                "properties": {
+                  "average": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "DriverDocumentReadUrl": {
+        "type": "object",
+        "description": "A short-lived URL to one document (#207, #323); the read is recorded.",
+        "required": [
+          "type",
+          "version",
+          "contentType",
+          "url",
+          "expiresIn"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "national-id-front",
+              "national-id-back",
+              "driving-licence",
+              "vehicle-licence",
+              "selfie"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "application/pdf"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Valid for expiresIn seconds. Never store or log it."
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Seconds."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DriverReviewUndoResult": {
+        "type": "object",
+        "required": [
+          "driverId",
+          "undone"
+        ],
+        "properties": {
+          "driverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "undone": {
+            "type": "boolean",
+            "description": "False when there was nothing to undo."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DriverActionResult": {
+        "type": "object",
+        "description": "The result of a suspend or reactivate (#215).",
+        "required": [
+          "driver",
+          "changed"
+        ],
+        "properties": {
+          "driver": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "suspensionRequestedAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "OFFLINE",
+                  "AVAILABLE",
+                  "BUSY",
+                  "SUSPENDED"
+                ]
+              },
+              "suspensionRequestedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Set while a driver on a delivery waits to be suspended."
+              }
+            },
+            "additionalProperties": false
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "False when the driver was already in that state."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffRestaurantRow": {
+        "type": "object",
+        "description": "One restaurant in the staff lists and the review queue (#214).",
+        "required": [
+          "id",
+          "name",
+          "ownerId",
+          "ownerName",
+          "status",
+          "approvalStatus",
+          "address",
+          "latitude",
+          "longitude",
+          "deliveryRadiusKm",
+          "contactPhone",
+          "submittedAt",
+          "approvedAt",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when user-service doesn't answer."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED",
+              "BUSY",
+              "SUSPENDED"
+            ]
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "address": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "deliveryRadiusKm": {
+            "type": "string",
+            "nullable": true,
+            "description": "This restaurant's own radius in km as a decimal string; null uses the platform default."
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked (#317); reveal it with POST /api/admin/restaurants/{id}/reveal."
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffRestaurantApplication": {
+        "type": "object",
+        "description": "The restaurant's application as staff see it (#208, #214).",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "coverImageUrl",
+          "logoUrl",
+          "address",
+          "latitude",
+          "longitude",
+          "deliveryRadiusKm",
+          "status",
+          "approvalStatus",
+          "cuisineTags",
+          "submittedAt",
+          "approvedAt",
+          "approvalNote",
+          "legalName",
+          "commercialRegistrationNumber",
+          "taxCardNumber",
+          "contactPhone",
+          "lastReview",
+          "ownerId",
+          "reviews"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "deliveryRadiusKm": {
+            "type": "number",
+            "description": "The radius in effect, in km."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED",
+              "BUSY",
+              "SUSPENDED"
+            ]
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "cuisineTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "approvalNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "legalName": {
+            "type": "string",
+            "nullable": true
+          },
+          "commercialRegistrationNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "taxCardNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked (#317)."
+          },
+          "lastReview": {
+            "type": "object",
+            "description": "The latest decision, or null before the first one.",
+            "nullable": true,
+            "required": [
+              "decision",
+              "note",
+              "reviewedAt"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "APPROVED",
+                  "REJECTED",
+                  "WITHDRAWN"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "nullable": true
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          },
+          "ownerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviews": {
+            "type": "array",
+            "description": "Every decision, newest first.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "decision",
+                "note",
+                "reviewerUserId",
+                "applicationSubmittedAt",
+                "reviewedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "APPROVED",
+                    "REJECTED",
+                    "WITHDRAWN"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reviewerUserId": {
+                  "type": "string"
+                },
+                "applicationSubmittedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "reviewedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffRestaurantDetail": {
+        "type": "object",
+        "description": "The staff restaurant page (#214).",
+        "required": [
+          "restaurant",
+          "application",
+          "menu",
+          "ordersToday"
+        ],
+        "properties": {
+          "restaurant": {
+            "$ref": "#/components/schemas/StaffRestaurantRow"
+          },
+          "application": {
+            "$ref": "#/components/schemas/StaffRestaurantApplication"
+          },
+          "menu": {
+            "type": "object",
+            "description": "Counts from the public menu; null when menu-service doesn't answer.",
+            "nullable": true,
+            "required": [
+              "categories",
+              "availableItems"
+            ],
+            "properties": {
+              "categories": {
+                "type": "integer"
+              },
+              "availableItems": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          },
+          "ordersToday": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Orders since midnight Cairo time; null when order-service doesn't answer."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffRestaurantSearchResult": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffRestaurantRow"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RestaurantReviewUndoResult": {
+        "type": "object",
+        "required": [
+          "restaurantId",
+          "undone"
+        ],
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "undone": {
+            "type": "boolean",
+            "description": "False when there was nothing to undo."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RestaurantActionResult": {
+        "type": "object",
+        "description": "The result of a suspend or reactivate (#215).",
+        "required": [
+          "restaurant",
+          "changed"
+        ],
+        "properties": {
+          "restaurant": {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "CLOSED",
+                  "BUSY",
+                  "SUSPENDED"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "False when the restaurant was already in that state."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffUserView": {
+        "type": "object",
+        "description": "One person in the staff directory (#214): profile and account, personal data masked.",
+        "required": [
+          "id",
+          "fullName",
+          "email",
+          "phone",
+          "phoneVerified",
+          "avatarUrl",
+          "role",
+          "status",
+          "emailVerified",
+          "suspendedAt",
+          "suspendedReason",
+          "lastLoginAt",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Masked (#317), or empty when the account has none; reveal it with POST /api/admin/users/{id}/reveal."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked (#317)."
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "RESTAURANT_OWNER",
+              "DRIVER",
+              "ADMIN",
+              "SYSTEM",
+              null
+            ],
+            "nullable": true,
+            "description": "Null when auth-service doesn't answer."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              null
+            ],
+            "nullable": true
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspendedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffUserSearchResult": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffUserView"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffUserDetail": {
+        "type": "object",
+        "description": "The staff person page (#214, #317).",
+        "required": [
+          "id",
+          "fullName",
+          "email",
+          "phone",
+          "phoneVerified",
+          "avatarUrl",
+          "role",
+          "status",
+          "emailVerified",
+          "suspendedAt",
+          "suspendedReason",
+          "lastLoginAt",
+          "createdAt",
+          "hasAddress",
+          "auditTrail",
+          "linked"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Masked (#317), or empty when the account has none; reveal it with POST /api/admin/users/{id}/reveal."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Masked (#317)."
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "RESTAURANT_OWNER",
+              "DRIVER",
+              "ADMIN",
+              "SYSTEM",
+              null
+            ],
+            "nullable": true,
+            "description": "Null when auth-service doesn't answer."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              null
+            ],
+            "nullable": true
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspendedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hasAddress": {
+            "type": "boolean",
+            "description": "Whether there is an address to reveal; never the address itself."
+          },
+          "auditTrail": {
+            "type": "object",
+            "description": "Query GET /api/admin/audit with these.",
+            "required": [
+              "targetType",
+              "targetId"
+            ],
+            "properties": {
+              "targetType": {
+                "type": "string",
+                "enum": [
+                  "USER"
+                ]
+              },
+              "targetId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "additionalProperties": false
+          },
+          "linked": {
+            "type": "object",
+            "required": [
+              "driverId",
+              "restaurantIds"
+            ],
+            "properties": {
+              "driverId": {
+                "type": "string",
+                "nullable": true,
+                "description": "The driver record of a DRIVER account, null when there is none, or 'unavailable'."
+              },
+              "restaurantIds": {
+                "description": "The restaurants of a RESTAURANT_OWNER account, or 'unavailable'.",
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "unavailable"
+                    ]
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "AccountActionResult": {
+        "type": "object",
+        "description": "The result of suspend, reactivate or sign out everywhere (#215).",
+        "required": [
+          "userId",
+          "status",
+          "sessionsRevoked",
+          "changed"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
+          "sessionsRevoked": {
+            "type": "integer"
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "False when the account was already in that state."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffMember": {
+        "type": "object",
+        "description": "One staff member (#216): never hashes, tokens or lockout counters.",
+        "required": [
+          "id",
+          "email",
+          "status",
+          "permissions",
+          "lastLoginAt",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ],
+            "description": "SUSPENDED is a disabled staff member."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffRoleTemplates": {
+        "type": "object",
+        "description": "Permission sets the staff page offers when inviting (#216). A staff member holds permissions, never a role.",
+        "required": [
+          "support",
+          "operations",
+          "finance",
+          "onboarding",
+          "superAdmin"
+        ],
+        "properties": {
+          "support": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          },
+          "finance": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          },
+          "onboarding": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          },
+          "superAdmin": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StaffInvitation": {
+        "type": "object",
+        "description": "An invitation sent by email (#216); the token is only in the email.",
+        "required": [
+          "id",
+          "email",
+          "permissions",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "support.read",
+                "support.act",
+                "ops.read",
+                "ops.act",
+                "finance.read",
+                "finance.act",
+                "onboarding.review",
+                "users.manage",
+                "staff.manage",
+                "audit.read"
+              ]
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AuditEvent": {
+        "type": "object",
+        "description": "One staff action in the append-only audit log (#213).",
+        "required": [
+          "id",
+          "actorId",
+          "actorEmail",
+          "permission",
+          "action",
+          "targetType",
+          "targetId",
+          "reason",
+          "before",
+          "after",
+          "service",
+          "correlationId",
+          "occurredAt",
+          "recordedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "permission": {
+            "type": "string",
+            "description": "The permission the action was allowed by."
+          },
+          "action": {
+            "type": "string",
+            "example": "driver.approve"
+          },
+          "targetType": {
+            "type": "string",
+            "example": "DRIVER"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "before": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "description": "Changed fields before, personal data redacted."
+          },
+          "after": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "description": "Changed fields after, personal data redacted."
+          },
+          "service": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RevealedField": {
+        "type": "object",
+        "description": "One revealed personal field (#317), recorded as a pii.reveal audit event.",
+        "required": [
+          "field",
+          "value"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "description": "The unmasked value, or null when there is none. Never store or log it."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

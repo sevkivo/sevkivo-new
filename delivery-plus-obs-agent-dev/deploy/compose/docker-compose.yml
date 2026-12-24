@@ -1,0 +1,164 @@
+# Phase 1 (Docker Compose MVP): agent -> OTel Collector -> Loki / Prometheus, Grafana on top.
+# Run `sh certs/gen-certs.sh` first (or `make up`): the certificate files are bind-mounted one by one,
+# and Docker creates a DIRECTORY in place of any that is missing. Image tags are pinned for
+# reproducibility; check for newer releases before relying on them.
+name: delivery-plus-obs
+
+services:
+  obs-agent:
+    build:
+      context: ../..
+      args:
+        VERSION: dev
+    image: delivery-plus/obs-agent:dev
+    restart: unless-stopped
+    # Worst-case graceful shutdown = OBS_SHUTDOWN_TIMEOUT (15s drain) + OBS_EXPORT_TIMEOUT (10s final
+    # metrics push) + 5s HTTP shutdown. Docker's default 10s would SIGKILL the agent mid-drain.
+    stop_grace_period: 40s
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]            # uid 0 owns the log files, so no capability is needed on a normal host;
+                               # with userns-remap / rootless Docker add DAC_READ_SEARCH (see README)
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      GOMEMLIMIT: 200MiB       # soft limit below mem_limit so the Go GC works harder before the OOM killer acts
+      OBS_OTLP_ENDPOINT: https://otel-collector:4318
+      OBS_OTLP_CA_FILE: /certs/ca.crt
+      OBS_OTLP_CLIENT_CERT_FILE: /certs/agent.crt
+      OBS_OTLP_CLIENT_KEY_FILE: /certs/agent.key
+      OBS_OTLP_TOKEN_FILE: /certs/ingest_token
+      OBS_ENVIRONMENT: ${OBS_ENVIRONMENT:-dev}
+      OBS_HOST_NAME: ${OBS_HOST_NAME:-compose-host}
+      OBS_START_AT: ${OBS_START_AT:-end}
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - obs-agent-state:/var/lib/obs-agent
+      # Single-file mounts: the agent must not see ca.key or the collector's server.key.
+      # Rotate the token IN PLACE (truncate + write); replacing the file with mv breaks a file bind mount.
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/agent.crt:/certs/agent.crt:ro
+      - ./certs/agent.key:/certs/agent.key:ro
+      - ./certs/ingest_token:/certs/ingest_token:ro
+    healthcheck:
+      test: ["CMD", "/obs-agent", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    depends_on: [otel-collector]
+    networks: [obs]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.104.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/server.crt:/certs/server.crt:ro
+      - ./certs/server.key:/certs/server.key:ro
+      - ./certs/ingest_token:/certs/ingest_token:ro
+    depends_on: [loki]
+    networks: [obs]
+    # To accept agents from other hosts, publish 4318 on the interface that
+    # faces them and restrict it with a firewall. Never publish Loki/Prometheus.
+
+  ai-investigator:
+    profiles: [investigator]
+    build:
+      context: ../..
+      dockerfile: Dockerfile.investigator
+    image: delivery-plus/ai-investigator:dev
+    restart: unless-stopped
+    stop_grace_period: 15s
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      INVESTIGATOR_ADDR: 0.0.0.0:8080
+      INVESTIGATOR_API_TOKEN: ${INVESTIGATOR_API_TOKEN:-}
+      INVESTIGATOR_STORE_DIR: /var/lib/ai-investigator
+      INVESTIGATOR_DATA_TIMEOUT: ${INVESTIGATOR_DATA_TIMEOUT:-8s}
+      INVESTIGATOR_MAX_CONCURRENCY: ${INVESTIGATOR_MAX_CONCURRENCY:-4}
+      AI_MAX_INPUT_RECORDS: ${AI_MAX_INPUT_RECORDS:-200}
+      LOKI_URL: http://loki:3100
+      PROMETHEUS_URL: http://prometheus:9090
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_REQUEST_TIMEOUT: ${AI_REQUEST_TIMEOUT:-30s}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-2000}
+    volumes:
+      - investigator-data:/var/lib/ai-investigator
+    healthcheck:
+      test: ["CMD", "/ai-investigator", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks: [obs]
+
+  loki:
+    image: grafana/loki:3.1.0
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    networks: [obs]
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    networks: [obs]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [loki, prometheus]
+    networks: [obs]
+
+  # Optional sample workload that writes JSON logs, including a fake password and
+  # e-mail address so you can watch redaction work:  docker compose --profile demo up -d
+  demo-app:
+    image: busybox:1.36
+    profiles: [demo]
+    command:
+      - sh
+      - -c
+      - |
+        i=0
+        while true; do
+          i=$$((i+1))
+          echo "{\"level\":\"info\",\"msg\":\"order $$i processed\",\"user_email\":\"jane@example.com\",\"password\":\"hunter2\"}"
+          if [ $$((i % 5)) -eq 0 ]; then echo "{\"level\":\"error\",\"msg\":\"payment gateway timeout\"}"; fi
+          sleep 2
+        done
+    networks: [obs]
+
+networks:
+  obs:
+
+volumes:
+  obs-agent-state:
+  investigator-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:

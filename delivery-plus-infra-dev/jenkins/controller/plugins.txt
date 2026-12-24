@@ -1,0 +1,16 @@
+# Jenkins plugins (jenkins-plugin-cli resolves their dependencies). Versions float to the newest
+# release: they don't step back to fit an older core, so the build fails when the core in the
+# Dockerfile falls too far behind. Rebuild the image to update; bump the LTS when it fails.
+configuration-as-code
+job-dsl
+workflow-aggregator
+pipeline-stage-view
+git
+docker-workflow
+credentials-binding
+ssh-credentials
+timestamper
+ansicolor
+build-timeout
+ws-cleanup
+matrix-auth

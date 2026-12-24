@@ -1,0 +1,53 @@
+# Ingestion boundary: TLS + client certificate (mTLS) + bearer token, size limit,
+# memory limiter. Logs go to Loki's native OTLP endpoint; agent metrics are
+# exposed in Prometheus format for Prometheus to scrape. Traces/Tempo: P3.
+extensions:
+  bearertokenauth/ingest:
+    scheme: Bearer
+    filename: /certs/ingest_token
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        max_request_body_size: 8388608   # 8 MiB (decompressed)
+        tls:
+          cert_file: /certs/server.crt
+          key_file: /certs/server.key
+          client_ca_file: /certs/ca.crt  # requires client certificates (mTLS)
+        auth:
+          authenticator: bearertokenauth/ingest
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch:
+    timeout: 2s
+
+exporters:
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_to_telemetry_conversion:
+      enabled: true
+  # otlp/tempo:            # P3: enable together with instrumented services
+  #   endpoint: tempo:4317
+  #   tls: { insecure: true }
+
+service:
+  extensions: [bearertokenauth/ingest, health_check]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]

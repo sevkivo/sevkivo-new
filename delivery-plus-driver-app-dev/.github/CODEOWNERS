@@ -1,0 +1,7 @@
+# Default owner for everything in the driver app.
+* @Delivery-Plus0/maintainers
+
+# Build, CI and E2E infrastructure.
+/.github/ @Delivery-Plus0/maintainers
+/app.json @Delivery-Plus0/maintainers
+/SECURITY.md @Delivery-Plus0/maintainers

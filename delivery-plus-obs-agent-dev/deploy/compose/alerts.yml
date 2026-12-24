@@ -1,0 +1,28 @@
+groups:
+  - name: obs-agent
+    rules:
+      - alert: ObsAgentNotExporting
+        # Agent metrics travel over the same OTLP channel as the logs. When the collector is
+        # unreachable (or the agent is down) the series stops updating and the collector's
+        # prometheus exporter drops it after metric_expiration (5m default), so the first
+        # half alone would return nothing exactly when it matters. absent() covers that.
+        expr: |
+          (time() - max(obs_agent_export_last_success_timestamp_seconds) > 300)
+          or
+          absent(obs_agent_export_last_success_timestamp_seconds)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "No successful log export for over 5 minutes (agent down or backend unreachable)"
+      - alert: ObsAgentDroppingRecords
+        expr: sum by (reason) (increase(obs_agent_records_dropped_total[10m])) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Agent is dropping records: {{ $labels.reason }}"
+      - alert: ObsAgentQueueNearlyFull
+        expr: max(obs_agent_queue_depth) / max(obs_agent_queue_capacity) > 0.8
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Agent queue above 80% for 10 minutes"
